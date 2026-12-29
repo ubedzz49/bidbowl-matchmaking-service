@@ -6,14 +6,14 @@ import {
   assertOpen,
   makeCode,
   member,
-  removePlayer,
   reopen,
 } from '../domain/room.js';
 import { buildSeats } from '../domain/seats.js';
-import type { Actor, GameTicket, Room, RoomSettings, TeamChoice, UserRecord } from '../domain/types.js';
+import type { Actor, GameTicket, Room, RoomSettings, TeamChoice } from '../domain/types.js';
 import type { Games } from './games.js';
 import type { Clock, Random, Store, TeamCatalog, Tx } from './ports.js';
-import { keys, readGame, readRoom, readUser, writeRoom, writeUser } from './state.js';
+import { freeUser, removeFromRoom } from './moving.js';
+import { readGame, readRoom, writeRoom, writeUser } from './state.js';
 
 export interface RoomView extends RoomSettings {
   code: string;
@@ -37,7 +37,7 @@ export class RoomService {
   async create(actor: Actor, team: TeamChoice, settings: RoomSettings): Promise<RoomView> {
     await this.deps.games.reconcile(actor.userId);
     const code = await this.deps.store.transact(async (tx) => {
-      const user = await this.freeUser(tx, actor.userId);
+      const user = await freeUser(tx, actor.userId);
       let code = makeCode((n) => this.deps.random.int(n));
       while (await readRoom(tx, code)) code = makeCode((n) => this.deps.random.int(n));
       writeRoom(tx, {
@@ -72,7 +72,7 @@ export class RoomService {
     await this.deps.store.transact(async (tx) => {
       const room = await this.load(tx, code);
       if (room.players.some((p) => p.userId === actor.userId)) return;
-      const user = await this.freeUser(tx, actor.userId);
+      const user = await freeUser(tx, actor.userId);
       if (room.kicked.includes(actor.userId)) throw forbidden('The host removed you from this room.', 'KICKED');
       assertOpen(room);
       if (room.players.length >= room.maxPlayers) throw conflict('ROOM_FULL', 'This room is full.');
@@ -141,7 +141,7 @@ export class RoomService {
     await this.deps.store.transact(async (tx) => {
       const room = await this.load(tx, code);
       member(room, userId);
-      await this.remove(tx, room, userId);
+      await removeFromRoom(tx, room, userId);
     });
   }
 
@@ -153,7 +153,7 @@ export class RoomService {
       if (targetId === userId) throw conflict('CANNOT_KICK_SELF', 'Use leave to get out of the room.');
       member(room, targetId);
       room.kicked.push(targetId);
-      await this.remove(tx, room, targetId);
+      await removeFromRoom(tx, room, targetId);
       return this.view(tx, room, userId);
     });
   }
@@ -177,28 +177,10 @@ export class RoomService {
     });
   }
 
-  private async remove(tx: Tx, room: Room, userId: string): Promise<void> {
-    const user = await readUser(tx, userId);
-    delete user.room;
-    writeUser(tx, userId, user);
-    if (removePlayer(room, userId)) writeRoom(tx, room);
-    else tx.del(keys.room(room.code));
-  }
-
   private async load(tx: Tx, code: string): Promise<Room> {
     const room = await readRoom(tx, code);
     if (!room) throw notFound('No room with that code. It may have expired.', 'ROOM_NOT_FOUND');
     return room;
-  }
-
-  /** A user may only be in one place: queue, room or live game. */
-  private async freeUser(tx: Tx, userId: string): Promise<UserRecord> {
-    const user = await readUser(tx, userId);
-    if (user.room) throw conflict('IN_ROOM', `You are already in room ${user.room}.`);
-    if (user.game) throw conflict('IN_GAME', 'You already have a match in progress.');
-    if (user.queued) throw conflict('IN_QUEUE', 'Leave the queue first.');
-    delete user.expired;
-    return user;
   }
 
   private newPlayer(actor: Actor, team: TeamChoice) {

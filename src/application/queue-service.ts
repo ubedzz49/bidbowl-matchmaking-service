@@ -4,6 +4,7 @@ import { buildSeats } from '../domain/seats.js';
 import type { GameTicket, PendingGame, QueueEntry, QueueState, SeatRequest, TeamChoice } from '../domain/types.js';
 import type { FormatId, TournamentKind } from '@bidbowl/engine';
 import type { Games } from './games.js';
+import { freeUser } from './moving.js';
 import type { Clock, Random, Store, TeamCatalog, Tx } from './ports.js';
 import { readGame, readPending, readQueue, readUser, writeQueue, writeUser } from './state.js';
 
@@ -38,8 +39,8 @@ export class QueueService {
   async join(userId: string, team: TeamChoice): Promise<QueueTicket> {
     await this.deps.games.reconcile(userId);
     await this.run(async (tx, queue, now) => {
-      const user = await readUser(tx, userId);
-      if (user.room) throw conflict('IN_ROOM', 'Leave your room before joining the queue.');
+      let user = await readUser(tx, userId);
+      if (user.room) user = await freeUser(tx, userId);
       if (user.game || user.queued) {
         const entry = queue.players.find((p) => p.userId === userId);
         if (entry) entry.lastSeen = now;

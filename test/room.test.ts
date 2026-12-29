@@ -17,11 +17,21 @@ describe('rooms', () => {
     expect(code).toMatch(/^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{6}$/);
   });
 
-  it('allows a user in one place only', async () => {
-    await expect(w.queue.join('guest', team())).rejects.toMatchObject({ code: 'IN_ROOM' });
-    await expect(w.rooms.create(actor('guest'), team(), { ...settings })).rejects.toMatchObject({ code: 'IN_ROOM' });
-    await w.queue.join('solo', team());
-    await expect(w.rooms.join(actor('solo'), code, team())).rejects.toMatchObject({ code: 'IN_QUEUE' });
+  it('keeps a user in one place: the latest choice wins', async () => {
+    await w.queue.join('guest', team());
+    expect((await w.rooms.get('host', code)).players.map((p) => p.userId)).toEqual(['host']);
+    await w.rooms.join(actor('guest'), code, team());
+    expect((await w.queue.poll('guest')).status).toBe('none');
+    const other = await w.rooms.create(actor('guest'), team(), { ...settings });
+    expect(other.code).not.toBe(code);
+    expect((await w.rooms.get('host', code)).players).toHaveLength(1);
+  });
+
+  it('stays in the old room when the new one cannot be joined', async () => {
+    const full = (await w.rooms.create(actor('x'), team(), { ...settings, maxPlayers: 2 })).code;
+    await w.rooms.join(actor('y'), full, team());
+    await expect(w.rooms.join(actor('guest'), full, team())).rejects.toMatchObject({ code: 'ROOM_FULL' });
+    expect((await w.rooms.get('host', code)).players).toHaveLength(2);
   });
 
   it('hands the host role on when the host leaves and deletes an empty room', async () => {
@@ -82,7 +92,7 @@ describe('rooms', () => {
 
   it('lets a player quit a live game and play something else', async () => {
     await w.rooms.start('host', code);
-    await expect(w.queue.join('guest', team())).rejects.toMatchObject({ code: 'IN_ROOM' });
+    await expect(w.queue.join('guest', team())).rejects.toMatchObject({ code: 'IN_GAME' });
     expect(await w.games.quit('guest')).toBe(code);
     await w.rooms.leave('guest', code);
     expect(await w.games.activeTicket('guest')).toBeNull();
