@@ -112,7 +112,7 @@ export function buildApp(deps: AppDeps) {
   );
   app.post<CodeRoute>('/play/rooms/:code/rematch', async (req) => deps.rooms.rematch(actor(req).userId, code(req)));
 
-  app.get('/play/active', async (req) => ({ game: await deps.games.activeTicket(actor(req).userId) }));
+  app.get('/play/active', async (req) => deps.games.active(actor(req).userId));
 
   app.delete('/play/active', async (req, reply) => {
     const { userId } = actor(req);

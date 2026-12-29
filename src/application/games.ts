@@ -174,6 +174,14 @@ export class Games {
     return left.room;
   }
 
+  /** What a reopened app needs to get back in: the match, and the room it belongs to. */
+  async active(userId: string): Promise<{ game: GameTicket | null; roomCode?: string }> {
+    const game = await this.activeTicket(userId);
+    if (!game) return { game };
+    const { room } = await this.deps.store.transact((tx) => readUser(tx, userId));
+    return { game, roomCode: room };
+  }
+
   async activeTicket(userId: string): Promise<GameTicket | null> {
     await this.reconcile(userId);
     const user = await this.deps.store.transact((tx) => readUser(tx, userId));
