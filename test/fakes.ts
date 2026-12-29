@@ -66,6 +66,11 @@ export class FakeGames implements GameClient {
     this.statuses.set(request.gameId, 'live');
   }
 
+  quits: string[] = [];
+  async quit(gameId: string, userId: string) {
+    this.quits.push(`${gameId}:${userId}`);
+  }
+
   async status(gameId: string) {
     return this.statuses.get(gameId) ?? 'gone';
   }

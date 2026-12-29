@@ -100,6 +100,21 @@ describe('rooms', () => {
     expect(await w.games.activeTicket('host')).toMatchObject({ seat: 0 });
   });
 
+  it('leaving the room during the match gives the match up too', async () => {
+    await w.rooms.start('host', code);
+    await w.rooms.leave('guest', code);
+    expect(w.client.quits).toEqual(['game-1:guest']);
+    expect((await w.queue.join('guest', team())).status).toBe('waiting');
+  });
+
+  it('does not start with someone who has gone away', async () => {
+    w.clock.advance(13_000);
+    await w.rooms.get('host', code);
+    await expect(w.rooms.start('host', code)).rejects.toMatchObject({ code: 'PLAYERS_AWAY' });
+    await w.rooms.get('guest', code);
+    expect((await w.rooms.start('host', code)).status).toBe('playing');
+  });
+
   it('marks players who stop polling as offline', async () => {
     w.clock.advance(13_000);
     const view = await w.rooms.get('host', code);

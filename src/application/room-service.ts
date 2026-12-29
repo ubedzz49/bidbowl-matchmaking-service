@@ -13,7 +13,7 @@ import type { Actor, GameTicket, Room, RoomSettings, TeamChoice } from '../domai
 import type { Games } from './games.js';
 import type { Clock, Random, Store, TeamCatalog, Tx } from './ports.js';
 import { freeUser, removeFromRoom } from './moving.js';
-import { readGame, readRoom, writeRoom, writeUser } from './state.js';
+import { readGame, readRoom, readUser, writeRoom, writeUser } from './state.js';
 
 export interface RoomView extends RoomSettings {
   code: string;
@@ -116,6 +116,12 @@ export class RoomService {
       if (room.players.length < MIN_ROOM_PLAYERS) {
         throw conflict('NOT_ENOUGH_PLAYERS', 'Invite at least one more player to start.');
       }
+      const now = this.deps.clock.now();
+      const gone = room.players.filter((p) => p.userId !== userId && !isAlive(p.lastSeen, now));
+      if (gone.length) {
+        const names = gone.map((p) => p.team.name).join(', ');
+        throw conflict('PLAYERS_AWAY', `Not here right now: ${names}. Wait for them, or remove them to start.`);
+      }
       const gameId = this.deps.random.uuid();
       room.status = 'playing';
       room.gameId = gameId;
@@ -137,7 +143,14 @@ export class RoomService {
     return this.get(userId, code);
   }
 
+  /** Leaving a room whose match is on also gives that match up. */
   async leave(userId: string, code: string): Promise<void> {
+    const inItsGame = await this.deps.store.transact(async (tx) => {
+      const room = await this.load(tx, code);
+      const { game } = await readUser(tx, userId);
+      return game !== undefined && game.gameId === room.gameId;
+    });
+    if (inItsGame) await this.deps.games.quit(userId);
     await this.deps.store.transact(async (tx) => {
       const room = await this.load(tx, code);
       member(room, userId);

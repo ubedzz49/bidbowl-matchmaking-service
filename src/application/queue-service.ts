@@ -41,6 +41,10 @@ export class QueueService {
     await this.run(async (tx, queue, now) => {
       let user = await readUser(tx, userId);
       if (user.room) user = await freeUser(tx, userId);
+      // a queue game is handed back as a match; a friends game has to be finished or given up first
+      if (user.game && (await readGame(tx, user.game.gameId))?.source !== 'online') {
+        throw conflict('IN_GAME', 'You already have a match in progress.');
+      }
       if (user.game || user.queued) {
         const entry = queue.players.find((p) => p.userId === userId);
         if (entry) entry.lastSeen = now;

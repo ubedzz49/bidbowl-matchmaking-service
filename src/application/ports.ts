@@ -18,6 +18,8 @@ export interface Store {
 
 export interface GameClient {
   create(request: CreateGameRequest): Promise<void>;
+  /** the user gives the game up; unknown games are ignored */
+  quit(gameId: string, userId: string): Promise<void>;
   status(gameId: string): Promise<'live' | 'finished' | 'gone'>;
 }
 

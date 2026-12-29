@@ -20,6 +20,17 @@ export class HttpGameClient implements GameClient {
     if (!res.ok) throw new Error(`game service answered ${res.status}`);
   }
 
+  async quit(gameId: string, userId: string): Promise<void> {
+    const res = await this.call(`/internal/games/${encodeURIComponent(gameId)}/quit`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ userId }),
+      correlationId: gameId,
+    });
+    await res.body?.cancel();
+    if (!res.ok) throw new Error(`game service answered ${res.status}`);
+  }
+
   async status(gameId: string): Promise<'live' | 'finished' | 'gone'> {
     const res = await this.call(`/internal/games/${encodeURIComponent(gameId)}`, { correlationId: gameId });
     if (!res.ok) throw new Error(`game service answered ${res.status}`);

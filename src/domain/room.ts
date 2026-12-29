@@ -7,7 +7,7 @@ export const MIN_ROOM_PLAYERS = 2;
 export const MAX_ROOM_PLAYERS = 8;
 export const ROOM_IDLE_MS = 30 * 60 * 1000;
 /** nobody polls the room while a match is on, so it must outlive the longest game */
-export const ROOM_PLAYING_MS = 3 * 60 * 60 * 1000;
+export const ROOM_PLAYING_MS = 12 * 60 * 60 * 1000;
 
 export function makeCode(random: (max: number) => number): string {
   return Array.from({ length: CODE_LENGTH }, () => CODE_ALPHABET[random(CODE_ALPHABET.length)]).join('');

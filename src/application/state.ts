@@ -3,7 +3,7 @@ import { ROOM_IDLE_MS, ROOM_PLAYING_MS } from '../domain/room.js';
 import type { Tx } from './ports.js';
 
 const USER_TTL = 24 * 60 * 60 * 1000;
-const GAME_TTL = 6 * 60 * 60 * 1000;
+const GAME_TTL = 12 * 60 * 60 * 1000;
 const PREFIX = 'bidbowl:mm:';
 
 export const keys = {

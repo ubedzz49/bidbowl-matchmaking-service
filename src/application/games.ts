@@ -155,14 +155,23 @@ export class Games {
   }
 
   /** The user gives up their live game for good; the computer finishes it for them. Returns the room they were in. */
-  quit(userId: string): Promise<string | undefined> {
-    return this.deps.store.transact(async (tx) => {
+  async quit(userId: string): Promise<string | undefined> {
+    const left = await this.deps.store.transact(async (tx) => {
       const user = await readUser(tx, userId);
       if (!user.game) return undefined;
+      const { gameId } = user.game;
       delete user.game;
       writeUser(tx, userId, user);
-      return user.room;
+      return { gameId, room: user.room };
     });
+    if (!left) return undefined;
+    try {
+      await this.deps.games.quit(left.gameId, userId);
+    } catch (err) {
+      // the seat then goes to the computer when the connection drops
+      this.deps.log.warn({ err, gameId: left.gameId }, 'could not tell the game about a quitter');
+    }
+    return left.room;
   }
 
   async activeTicket(userId: string): Promise<GameTicket | null> {
