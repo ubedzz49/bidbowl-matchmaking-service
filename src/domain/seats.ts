@@ -1,6 +1,8 @@
 import type { SeatRequest, TeamChoice } from './types.js';
 
 const NAME_MAX = 20;
+/** club names for computer teams, the same ones the game uses offline */
+const CLUBS = ['Gully Giants', 'Monsoon Mules', 'Chai Stall XI', 'Banyan Blazers', 'Harbour Gulls', 'Tin Roof Tigers', 'Salt Pan Stars', 'Kite Street CC', 'Pickle Jar XI', 'Lantern Larks', 'Mango Pickers', 'Dust Devils XI'];
 
 function uniqueName(name: string, taken: Set<string>): string {
   let candidate = name;
@@ -39,10 +41,13 @@ export function buildSeats(
     emblem: team.emblem,
     control: 'human',
   }));
+  // a different set of clubs per host, but the same one every time for the same players
+  const first = [...(humans[0]?.userId ?? '')].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 9973, 7);
+  const clubs = CLUBS.map((_, i) => CLUBS[(first + i) % CLUBS.length]!).filter((c) => !names.has(c.toLowerCase()));
   for (let i = seats.length; i < size; i++) {
     seats.push({
       userId: null,
-      name: uniqueName(`Computer ${i - humans.length + 1}`, names),
+      name: uniqueName(clubs[(i - humans.length) % clubs.length]!, names),
       color: freeColor(),
       emblem: palette.emblems[i % palette.emblems.length]!,
       control: 'cpu',
